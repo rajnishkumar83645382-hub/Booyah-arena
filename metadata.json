@@ -1,0 +1,8 @@
+{
+  "name": "Booyah Arena",
+  "description": "Free Fire Esports Tournament Platform with live custom rooms, UPI wallet, referral rewards, and real-time leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

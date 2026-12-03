@@ -1,0 +1,507 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUtr(utr) {
+      return utr is string && utr.size() == 12 && utr.matches('^[0-9]{12}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'rkr418788@gmail.com'
+      );
+    }
+
+    function isNonNegNumber(v) {
+      return (v is int || v is float) && v >= 0;
+    }
+
+    function isValidPublicSettings(data) {
+      return data.keys().hasAll([
+        'upiId', 'upiAccountName', 'upiQrImage', 'whatsappLink',
+        'referralBonus', 'minWithdrawal', 'announcementText', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'upiId', 'upiAccountName', 'upiQrImage', 'whatsappLink',
+        'referralBonus', 'minWithdrawal', 'announcementText', 'updatedAt'
+      ]) &&
+      data.upiId is string && data.upiId.size() >= 3 && data.upiId.size() <= 80 &&
+      data.upiAccountName is string && data.upiAccountName.size() >= 2 && data.upiAccountName.size() <= 80 &&
+      data.upiQrImage is string && data.upiQrImage.size() <= 700000 &&
+      data.whatsappLink is string && data.whatsappLink.size() >= 8 && data.whatsappLink.size() <= 300 &&
+      data.whatsappLink.matches('^https?://.*$') &&
+      isNonNegNumber(data.referralBonus) &&
+      (data.minWithdrawal is int || data.minWithdrawal is float) && data.minWithdrawal >= 1 &&
+      data.announcementText is string && data.announcementText.size() <= 500 &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll(['upiId', 'upiAccountName', 'upiQrImage', 'updatedAt']) &&
+        data.keys().hasOnly(['upiId', 'upiAccountName', 'upiQrImage', 'updatedAt']) &&
+        data.upiId is string && data.upiId.size() >= 3 && data.upiId.size() <= 80 &&
+        data.upiAccountName is string && data.upiAccountName.size() >= 2 && data.upiAccountName.size() <= 80 &&
+        data.upiQrImage is string && data.upiQrImage.size() <= 700000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdminVaultSummary(data) {
+      return data.keys().hasAll([
+        'totalDepositsCollected', 'totalWithdrawalsPaid', 'totalAdminWithdrawn', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'totalDepositsCollected', 'totalWithdrawalsPaid', 'totalAdminWithdrawn', 'updatedAt'
+      ]) &&
+      isNonNegNumber(data.totalDepositsCollected) &&
+      isNonNegNumber(data.totalWithdrawalsPaid) &&
+      isNonNegNumber(data.totalAdminWithdrawn) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidAdminVaultWithdrawal(data) {
+      return data.keys().hasAll(['amount', 'destination', 'note', 'adminEmail', 'createdAt']) &&
+        data.keys().hasOnly(['amount', 'destination', 'note', 'adminEmail', 'createdAt']) &&
+        (data.amount is int || data.amount is float) && data.amount >= 1 &&
+        data.destination is string && data.destination.size() >= 3 && data.destination.size() <= 120 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidUsedUtr(data, utrNumber) {
+      return data.keys().hasAll(['utrNumber', 'depositId', 'createdAt']) &&
+        data.keys().hasOnly(['utrNumber', 'depositId', 'createdAt']) &&
+        data.utrNumber == utrNumber &&
+        isValidId(data.depositId) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidUserShape(data) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'email', 'ffUid', 'ign', 'referralCode',
+        'referredByUid', 'referralBonusPaid', 'referralEarnings',
+        'depositBalance', 'winningBalance', 'totalKills', 'totalWins',
+        'totalWinningsEarned', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'fullName', 'email', 'ffUid', 'ign', 'referralCode',
+        'referredByUid', 'referralBonusPaid', 'referralEarnings',
+        'depositBalance', 'winningBalance', 'totalKills', 'totalWins',
+        'totalWinningsEarned', 'lastReferralUid', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 60 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 && data.ffUid.matches('^[0-9]{5,15}$') &&
+      data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 30 &&
+      data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 12 && data.referralCode.matches('^FF[A-Z0-9]{2,10}$') &&
+      data.referredByUid is string && data.referredByUid.size() <= 128 &&
+      data.referralBonusPaid is bool &&
+      isNonNegNumber(data.referralEarnings) &&
+      isNonNegNumber(data.depositBalance) &&
+      isNonNegNumber(data.winningBalance) &&
+      isNonNegNumber(data.totalKills) &&
+      isNonNegNumber(data.totalWins) &&
+      isNonNegNumber(data.totalWinningsEarned) &&
+      (!('lastReferralUid' in data) || (data.lastReferralUid is string && data.lastReferralUid.size() <= 128)) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUserCreate(data, userId) {
+      return isValidUserShape(data) &&
+        data.uid == userId &&
+        data.depositBalance == 0 &&
+        data.winningBalance == 0 &&
+        data.referralEarnings == 0 &&
+        data.totalKills == 0 &&
+        data.totalWins == 0 &&
+        data.totalWinningsEarned == 0 &&
+        data.referralBonusPaid == false &&
+        data.createdAt == request.time;
+    }
+
+    function isValidLeaderboardDoc(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'ign', 'ffUid', 'totalWinningsEarned', 'totalKills', 'totalWins', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'ign', 'ffUid', 'totalWinningsEarned', 'totalKills', 'totalWins', 'updatedAt'
+      ]) &&
+      data.uid == userId &&
+      data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 30 &&
+      data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 &&
+      isNonNegNumber(data.totalWinningsEarned) &&
+      isNonNegNumber(data.totalKills) &&
+      isNonNegNumber(data.totalWins) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidMatchDoc(data) {
+      return data.keys().hasAll([
+        'title', 'mode', 'mapName', 'status', 'scheduledAt', 'entryFee',
+        'perKillReward', 'prizePool', 'totalSlots', 'filledSlots',
+        'rules', 'roomPublished', 'prizesDistributed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'mode', 'mapName', 'status', 'scheduledAt', 'entryFee',
+        'perKillReward', 'prizePool', 'totalSlots', 'filledSlots',
+        'rules', 'roomPublished', 'prizesDistributed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+      data.mode in ['Solo', 'Duo', 'Squad', 'Clash Squad'] &&
+      data.mapName in ['Bermuda', 'Purgatory', 'Kalahari', 'Alpine'] &&
+      data.status in ['Upcoming', 'Live', 'Completed'] &&
+      data.scheduledAt is string && data.scheduledAt.size() >= 8 && data.scheduledAt.size() <= 50 &&
+      isNonNegNumber(data.entryFee) &&
+      isNonNegNumber(data.perKillReward) &&
+      isNonNegNumber(data.prizePool) &&
+      (data.totalSlots is int || data.totalSlots is float) && data.totalSlots >= 2 && data.totalSlots <= 100 &&
+      isNonNegNumber(data.filledSlots) && data.filledSlots <= data.totalSlots &&
+      data.rules is string && data.rules.size() <= 2000 &&
+      data.roomPublished is bool &&
+      data.prizesDistributed is bool &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidRoomVault(data) {
+      return data.keys().hasAll(['roomId', 'roomPassword', 'updatedAt']) &&
+        data.keys().hasOnly(['roomId', 'roomPassword', 'updatedAt']) &&
+        data.roomId is string && data.roomId.size() <= 60 &&
+        data.roomPassword is string && data.roomPassword.size() <= 60 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMatchEntry(data, matchId, entryUid) {
+      return data.keys().hasAll([
+        'matchId', 'userId', 'ffUid', 'ign', 'slotNumber',
+        'kills', 'rankPosition', 'rankPrize', 'totalPrizeWon', 'joinedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'matchId', 'userId', 'ffUid', 'ign', 'slotNumber',
+        'kills', 'rankPosition', 'rankPrize', 'totalPrizeWon', 'joinedAt'
+      ]) &&
+      data.matchId == matchId &&
+      data.userId == entryUid &&
+      data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 && data.ffUid.matches('^[0-9]{5,15}$') &&
+      data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 30 &&
+      (data.slotNumber is int || data.slotNumber is float) && data.slotNumber >= 1 &&
+      isNonNegNumber(data.kills) &&
+      isNonNegNumber(data.rankPosition) &&
+      isNonNegNumber(data.rankPrize) &&
+      isNonNegNumber(data.totalPrizeWon);
+    }
+
+    function isValidDeposit(data) {
+      return data.keys().hasAll([
+        'userId', 'fullName', 'ign', 'ffUid', 'email',
+        'amount', 'utrNumber', 'screenshotData', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'fullName', 'ign', 'ffUid', 'email',
+        'amount', 'utrNumber', 'screenshotData', 'status', 'createdAt', 'reviewedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 60 &&
+      data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 30 &&
+      data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 &&
+      data.email is string && data.email.size() <= 120 &&
+      (data.amount is int || data.amount is float) && data.amount >= 10 && data.amount <= 100000 &&
+      data.utrNumber is string && data.utrNumber.matches('^[0-9]{12}$') &&
+      data.screenshotData is string && data.screenshotData.size() >= 20 && data.screenshotData.size() <= 700000 &&
+      data.screenshotData.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$') &&
+      data.status in ['Pending', 'Approved', 'Rejected'];
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll([
+        'userId', 'fullName', 'ign', 'ffUid', 'email',
+        'amount', 'upiId', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'fullName', 'ign', 'ffUid', 'email',
+        'amount', 'upiId', 'status', 'createdAt', 'reviewedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 60 &&
+      data.ign is string && data.ign.size() >= 2 && data.ign.size() <= 30 &&
+      data.ffUid is string && data.ffUid.size() >= 5 && data.ffUid.size() <= 15 &&
+      data.email is string && data.email.size() <= 120 &&
+      (data.amount is int || data.amount is float) && data.amount >= 1 &&
+      data.upiId is string && data.upiId.size() >= 5 && data.upiId.size() <= 80 &&
+      data.status in ['Pending', 'Paid', 'Rejected'];
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'userId', 'type', 'amount', 'direction', 'status', 'referenceId', 'description', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'type', 'amount', 'direction', 'status', 'referenceId', 'description', 'createdAt'
+      ]) &&
+      isValidId(data.userId) &&
+      data.type is string && data.type.size() >= 2 && data.type.size() <= 40 &&
+      isNonNegNumber(data.amount) &&
+      data.direction in ['credit', 'debit'] &&
+      data.status in ['Pending', 'Approved', 'Rejected', 'Completed'] &&
+      data.referenceId is string && data.referenceId.size() <= 128 &&
+      data.description is string && data.description.size() <= 200;
+    }
+
+    // 3. Collections
+    match /appSettings/public {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidPublicSettings(incoming());
+    }
+
+    match /settings/payment {
+      allow get: if true;
+      allow create, update: if isAdmin() && isValidPaymentSettings(incoming());
+    }
+
+    match /adminVault/summary {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin() && isValidAdminVaultSummary(incoming());
+    }
+
+    match /adminVaultWithdrawals/{withdrawalId} {
+      allow get: if isAdmin() && isValidId(withdrawalId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(withdrawalId) && isValidAdminVaultWithdrawal(incoming());
+    }
+
+    match /usedUtrs/{utrNumber} {
+      allow get: if isValidUtr(utrNumber);
+      allow list: if isAdmin();
+      allow create: if isValidUtr(utrNumber) &&
+        isValidUsedUtr(incoming(), utrNumber) &&
+        !exists(/databases/$(database)/documents/usedUtrs/$(utrNumber)) &&
+        existsAfter(/databases/$(database)/documents/depositRequests/$(incoming().depositId));
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isValidUserCreate(incoming(), userId);
+      allow update: if isValidId(userId) && isValidUserShape(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'ffUid', 'ign', 'updatedAt'])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'depositBalance', 'winningBalance', 'ffUid', 'ign', 'referralBonusPaid', 'updatedAt'
+            ]) &&
+            incoming().depositBalance <= existing().depositBalance &&
+            incoming().winningBalance <= existing().winningBalance &&
+            (incoming().depositBalance + incoming().winningBalance) <= (existing().depositBalance + existing().winningBalance)
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['winningBalance', 'updatedAt']) &&
+            incoming().winningBalance < existing().winningBalance
+          ) ||
+          (
+            exists(/databases/$(database)/documents/appSettings/public) &&
+            'lastReferralUid' in incoming() &&
+            isValidId(incoming().lastReferralUid) &&
+            exists(/databases/$(database)/documents/referrals/$(incoming().lastReferralUid)) &&
+            get(/databases/$(database)/documents/referrals/$(incoming().lastReferralUid)).data.referrerUid == userId &&
+            get(/databases/$(database)/documents/referrals/$(incoming().lastReferralUid)).data.bonusCredited == false &&
+            getAfter(/databases/$(database)/documents/referrals/$(incoming().lastReferralUid)).data.bonusCredited == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'winningBalance', 'referralEarnings', 'totalWinningsEarned', 'lastReferralUid', 'updatedAt'
+            ]) &&
+            incoming().winningBalance == existing().winningBalance + get(/databases/$(database)/documents/appSettings/public).data.referralBonus &&
+            incoming().referralEarnings == existing().referralEarnings + get(/databases/$(database)/documents/appSettings/public).data.referralBonus &&
+            incoming().totalWinningsEarned == existing().totalWinningsEarned + get(/databases/$(database)/documents/appSettings/public).data.referralBonus
+          )
+        );
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+      allow create: if isValidId(userId) &&
+        isValidLeaderboardDoc(incoming(), userId) &&
+        incoming().totalWinningsEarned == 0 &&
+        incoming().totalKills == 0 &&
+        incoming().totalWins == 0;
+      allow update: if isValidId(userId) && isValidLeaderboardDoc(incoming(), userId) && (
+        isAdmin() ||
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['ign', 'ffUid', 'updatedAt'])
+        ) ||
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalWinningsEarned', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.totalWinningsEarned == incoming().totalWinningsEarned
+        )
+      );
+    }
+
+    match /referralCodes/{code} {
+      allow get: if isValidId(code);
+      allow create: if isValidId(code) &&
+        incoming().keys().hasAll(['code', 'uid', 'ign', 'createdAt']) &&
+        incoming().keys().hasOnly(['code', 'uid', 'ign', 'createdAt']) &&
+        incoming().code == code &&
+        isValidId(incoming().uid) &&
+        incoming().ign is string && incoming().ign.size() >= 2 && incoming().ign.size() <= 30 &&
+        incoming().createdAt == request.time;
+    }
+
+    match /referrals/{referredUid} {
+      allow get: if isValidId(referredUid);
+      allow list: if isAdmin() || (resource.data.referrerUid is string && resource.data.referrerUid.size() >= 1);
+      allow create: if isValidId(referredUid) &&
+        incoming().keys().hasAll(['referrerUid', 'referredUid', 'referredIgn', 'bonusCredited', 'createdAt']) &&
+        incoming().keys().hasOnly(['referrerUid', 'referredUid', 'referredIgn', 'bonusCredited', 'createdAt']) &&
+        incoming().referredUid == referredUid &&
+        isValidId(incoming().referrerUid) &&
+        incoming().referrerUid != referredUid &&
+        exists(/databases/$(database)/documents/users/$(incoming().referrerUid)) &&
+        incoming().referredIgn is string && incoming().referredIgn.size() >= 2 && incoming().referredIgn.size() <= 30 &&
+        incoming().bonusCredited == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(referredUid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bonusCredited']) &&
+        incoming().bonusCredited == true &&
+        existing().bonusCredited == false;
+    }
+
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(matchId) && isValidMatchDoc(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().filledSlots == 0;
+      allow update: if isValidId(matchId) && isValidMatchDoc(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().status == 'Upcoming' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['filledSlots', 'updatedAt']) &&
+            incoming().filledSlots == existing().filledSlots + 1 &&
+            incoming().filledSlots <= existing().totalSlots
+          )
+        );
+      allow delete: if isAdmin() && isValidId(matchId);
+
+      match /vault/credentials {
+        allow get: if isValidId(matchId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/matches/$(matchId)).data.roomPublished == true
+        );
+        allow create, update: if isAdmin() && isValidId(matchId) && isValidRoomVault(incoming());
+        allow delete: if isAdmin() && isValidId(matchId);
+      }
+
+      match /entries/{entryUid} {
+        allow get: if isValidId(matchId) && isValidId(entryUid);
+        allow list: if isAdmin() || (resource.data.userId is string && resource.data.userId.size() >= 1);
+        allow create: if isValidId(matchId) && isValidId(entryUid) &&
+          isValidMatchEntry(incoming(), matchId, entryUid) &&
+          incoming().kills == 0 &&
+          incoming().rankPosition == 0 &&
+          incoming().rankPrize == 0 &&
+          incoming().totalPrizeWon == 0 &&
+          incoming().joinedAt == request.time &&
+          get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'Upcoming';
+        allow update: if isAdmin() && isValidId(matchId) && isValidId(entryUid) &&
+          isValidMatchEntry(incoming(), matchId, entryUid);
+        allow delete: if isAdmin() && isValidId(matchId) && isValidId(entryUid);
+      }
+    }
+
+    match /{path=**}/entries/{entryId} {
+      allow list: if isAdmin() || (resource.data.userId is string && resource.data.userId.size() >= 1);
+    }
+
+    match /depositRequests/{requestId} {
+      allow get: if isValidId(requestId);
+      allow list: if isAdmin() || (resource.data.userId is string && resource.data.userId.size() >= 1);
+      allow create: if isValidId(requestId) && isValidDeposit(incoming()) &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(requestId) && isValidDeposit(incoming()) &&
+        existing().status == 'Pending' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedAt']) &&
+        incoming().status in ['Approved', 'Rejected'] &&
+        incoming().reviewedAt == request.time;
+    }
+
+    match /withdrawalRequests/{requestId} {
+      allow get: if isValidId(requestId);
+      allow list: if isAdmin() || (resource.data.userId is string && resource.data.userId.size() >= 1);
+      allow create: if isValidId(requestId) && isValidWithdrawal(incoming()) &&
+        incoming().status == 'Pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(requestId) && isValidWithdrawal(incoming()) &&
+        existing().status == 'Pending' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedAt']) &&
+        incoming().status in ['Paid', 'Rejected'] &&
+        incoming().reviewedAt == request.time;
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId);
+      allow list: if isAdmin() || (resource.data.userId is string && resource.data.userId.size() >= 1);
+      allow create: if isValidId(txId) && isValidTransaction(incoming()) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          incoming().type in ['Deposit', 'Withdrawal', 'Match Entry'] ||
+          (
+            exists(/databases/$(database)/documents/appSettings/public) &&
+            incoming().type == 'Referral Bonus' &&
+            incoming().direction == 'credit' &&
+            isValidId(incoming().referenceId) &&
+            exists(/databases/$(database)/documents/referrals/$(incoming().referenceId)) &&
+            get(/databases/$(database)/documents/referrals/$(incoming().referenceId)).data.referrerUid == incoming().userId &&
+            get(/databases/$(database)/documents/referrals/$(incoming().referenceId)).data.bonusCredited == false &&
+            getAfter(/databases/$(database)/documents/referrals/$(incoming().referenceId)).data.bonusCredited == true &&
+            incoming().amount == get(/databases/$(database)/documents/appSettings/public).data.referralBonus
+          )
+        );
+      allow update: if isAdmin() && isValidId(txId) && isValidTransaction(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        incoming().status in ['Approved', 'Rejected', 'Completed'];
+    }
+  }
+}

@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "PublicSettings": {
+      "title": "PublicSettings",
+      "description": "Public tournament platform settings controlled by Admin.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "upiAccountName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "upiQrImage": { "type": "string", "maxLength": 700000 },
+        "whatsappLink": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "referralBonus": { "type": "number" },
+        "minWithdrawal": { "type": "number" },
+        "announcementText": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "upiId",
+        "upiAccountName",
+        "upiQrImage",
+        "whatsappLink",
+        "referralBonus",
+        "minWithdrawal",
+        "announcementText",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlisted administrator UID record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile including balances, Free Fire UID, IGN, and referral state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "ffUid": { "type": "string", "minLength": 5, "maxLength": 15, "pattern": "^[0-9]{5,15}$" },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^FF[A-Z0-9]{2,10}$" },
+        "referredByUid": { "type": "string", "maxLength": 128 },
+        "referralBonusPaid": { "type": "boolean" },
+        "referralEarnings": { "type": "number" },
+        "depositBalance": { "type": "number" },
+        "winningBalance": { "type": "number" },
+        "totalKills": { "type": "number" },
+        "totalWins": { "type": "number" },
+        "totalWinningsEarned": { "type": "number" },
+        "lastReferralUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "ffUid",
+        "ign",
+        "referralCode",
+        "referredByUid",
+        "referralBonusPaid",
+        "referralEarnings",
+        "depositBalance",
+        "winningBalance",
+        "totalKills",
+        "totalWins",
+        "totalWinningsEarned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII player ranking projection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "ffUid": { "type": "string", "minLength": 5, "maxLength": 15 },
+        "totalWinningsEarned": { "type": "number" },
+        "totalKills": { "type": "number" },
+        "totalWins": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "ign", "ffUid", "totalWinningsEarned", "totalKills", "totalWins", "updatedAt"]
+    },
+    "ReferralCodeLookup": {
+      "title": "ReferralCodeLookup",
+      "description": "Public lookup mapping referral code to referrer UID and IGN.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 12 },
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "uid", "ign", "createdAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Tracks referral relationship and whether first paid match bonus was credited.",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "referredUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "referredIgn": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "bonusCredited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerUid", "referredUid", "referredIgn", "bonusCredited", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Tournament match metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "mode": { "type": "string", "enum": ["Solo", "Duo", "Squad", "Clash Squad"] },
+        "mapName": { "type": "string", "enum": ["Bermuda", "Purgatory", "Kalahari", "Alpine"] },
+        "status": { "type": "string", "enum": ["Upcoming", "Live", "Completed"] },
+        "scheduledAt": { "type": "string", "maxLength": 50 },
+        "entryFee": { "type": "number" },
+        "perKillReward": { "type": "number" },
+        "prizePool": { "type": "number" },
+        "totalSlots": { "type": "number" },
+        "filledSlots": { "type": "number" },
+        "rules": { "type": "string", "maxLength": 2000 },
+        "roomPublished": { "type": "boolean" },
+        "prizesDistributed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "mode",
+        "mapName",
+        "status",
+        "scheduledAt",
+        "entryFee",
+        "perKillReward",
+        "prizePool",
+        "totalSlots",
+        "filledSlots",
+        "rules",
+        "roomPublished",
+        "prizesDistributed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomVault": {
+      "title": "RoomVault",
+      "description": "Restricted room ID and password revealed only to joined players when published.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 60 },
+        "roomPassword": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "roomPassword", "updatedAt"]
+    },
+    "MatchEntry": {
+      "title": "MatchEntry",
+      "description": "Joined player slot record inside a match.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "ffUid": { "type": "string", "minLength": 5, "maxLength": 15 },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "slotNumber": { "type": "number" },
+        "kills": { "type": "number" },
+        "rankPosition": { "type": "number" },
+        "rankPrize": { "type": "number" },
+        "totalPrizeWon": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "matchId",
+        "userId",
+        "ffUid",
+        "ign",
+        "slotNumber",
+        "kills",
+        "rankPosition",
+        "rankPrize",
+        "totalPrizeWon",
+        "joinedAt"
+      ]
+    },
+    "DepositRequest": {
+      "title": "DepositRequest",
+      "description": "UPI deposit request with 12-digit UTR and screenshot proof.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "ffUid": { "type": "string", "minLength": 5, "maxLength": 15 },
+        "email": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "utrNumber": { "type": "string", "minLength": 12, "maxLength": 12, "pattern": "^[0-9]{12}$" },
+        "screenshotData": { "type": "string", "minLength": 20, "maxLength": 700000 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "ign",
+        "ffUid",
+        "email",
+        "amount",
+        "utrNumber",
+        "screenshotData",
+        "status",
+        "createdAt"
+      ]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Winning balance withdrawal request to player UPI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "ign": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "ffUid": { "type": "string", "minLength": 5, "maxLength": 15 },
+        "email": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "upiId": { "type": "string", "minLength": 5, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Pending", "Paid", "Rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "ign",
+        "ffUid",
+        "email",
+        "amount",
+        "upiId",
+        "status",
+        "createdAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Ledger entry for deposits, withdrawals, match entries, winnings, and referral bonuses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "direction": { "type": "string", "enum": ["credit", "debit"] },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Completed"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "direction", "status", "referenceId", "description", "createdAt"]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Official UPI ID, account name, and QR image displayed on the player deposit page.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "upiAccountName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "upiQrImage": { "type": "string", "maxLength": 700000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["upiId", "upiAccountName", "upiQrImage", "updatedAt"]
+    },
+    "AdminVaultSummary": {
+      "title": "AdminVaultSummary",
+      "description": "Admin vault totals tracking verified deposits, paid withdrawals, and admin bank payouts.",
+      "type": "object",
+      "properties": {
+        "totalDepositsCollected": { "type": "number" },
+        "totalWithdrawalsPaid": { "type": "number" },
+        "totalAdminWithdrawn": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalDepositsCollected", "totalWithdrawalsPaid", "totalAdminWithdrawn", "updatedAt"]
+    },
+    "AdminVaultWithdrawal": {
+      "title": "AdminVaultWithdrawal",
+      "description": "Log entry when Admin withdraws collected funds to their personal bank or UPI account.",
+      "type": "object",
+      "properties": {
+        "amount": { "type": "number" },
+        "destination": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 200 },
+        "adminEmail": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["amount", "destination", "note", "adminEmail", "createdAt"]
+    },
+    "UsedUtrRecord": {
+      "title": "UsedUtrRecord",
+      "description": "Zero-PII uniqueness index ensuring each 12-digit UTR can only be submitted once.",
+      "type": "object",
+      "properties": {
+        "utrNumber": { "type": "string", "minLength": 12, "maxLength": 12, "pattern": "^[0-9]{12}$" },
+        "depositId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["utrNumber", "depositId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/appSettings/public": {
+      "schema": { "$ref": "#/entities/PublicSettings" },
+      "description": "Public tournament settings controlled by Admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Explicit admin allowlist documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player account & balance document."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII player leaderboard ranking."
+    },
+    "/referralCodes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCodeLookup" },
+      "description": "Lookup index for unique referral codes."
+    },
+    "/referrals/{referredUid}": {
+      "schema": { "$ref": "#/entities/ReferralRecord" },
+      "description": "Tracks referrer-referred link and bonus payout state."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Public tournament match details."
+    },
+    "/matches/{matchId}/vault/credentials": {
+      "schema": { "$ref": "#/entities/RoomVault" },
+      "description": "Gated room ID and password accessible only to joined players when published."
+    },
+    "/matches/{matchId}/entries/{entryUid}": {
+      "schema": { "$ref": "#/entities/MatchEntry" },
+      "description": "Player slot entries for a tournament match."
+    },
+    "/depositRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DepositRequest" },
+      "description": "Player UPI deposit verification requests."
+    },
+    "/withdrawalRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Player winning balance withdrawal requests."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Player wallet ledger history."
+    },
+    "/settings/payment": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Admin official UPI ID, account holder name, and QR code image."
+    },
+    "/adminVault/summary": {
+      "schema": { "$ref": "#/entities/AdminVaultSummary" },
+      "description": "Admin-only summary of verified deposits, paid withdrawals, and admin payouts."
+    },
+    "/adminVaultWithdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/AdminVaultWithdrawal" },
+      "description": "Admin-only history log of admin balance withdrawals to bank or UPI."
+    },
+    "/usedUtrs/{utrNumber}": {
+      "schema": { "$ref": "#/entities/UsedUtrRecord" },
+      "description": "Atomic uniqueness lock preventing duplicate 12-digit UTR submissions."
+    }
+  }
+}
